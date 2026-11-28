@@ -58,8 +58,9 @@ const tex = document.createElement('canvas'); tex.width = 1280; tex.height = 720
   }
 }
 
-let clicks = 0;
+let clicks = 0, blurs = 0;
 document.addEventListener('mousedown', () => clicks++);
+window.addEventListener('blur', () => blurs++);  // focus lost (what makes Xbox pause / leave fullscreen)
 const t0 = performance.now();
 let lastPaint = -1;
 function tick(now) {
@@ -90,7 +91,9 @@ function tick(now) {
     g.fillText('frame @ 30 fps', 44, 175);
     // For FrameForge's focus tests: does this page have keyboard focus, and how many clicks reached it?
     g.fillStyle = document.hasFocus() ? '#4ee0a0' : '#ff6b6b';
-    g.fillText(`focus ${document.hasFocus() ? 'yes' : 'no'} · clicks ${clicks}`, 44, 215);
+    g.fillText(`focus ${document.hasFocus() ? 'yes' : 'no'} · clicks ${clicks} · lost ${blurs}`, 44, 215);
+    document.title = `FrameForge test clip`;
+    window.ffState = { focus: document.hasFocus(), clicks, blurs };
     if (noiseAmp) {
       const ox = -Math.floor(Math.random() * 256), oy = -Math.floor(Math.random() * 256);
       for (let y = oy; y < 720; y += 256) for (let x = ox; x < 1280; x += 256) g.drawImage(noiseTex, x, y);

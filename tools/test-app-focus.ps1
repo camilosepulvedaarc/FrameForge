@@ -8,6 +8,7 @@ Remove-Item $testDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $testDir | Out-Null
 Copy-Item (Join-Path $root 'build\Release\FrameForge.exe') $testDir
 Copy-Item (Join-Path $root 'build\Release\ui') $testDir -Recurse
+Copy-Item (Join-Path $root 'build\Release\shaders') $testDir -Recurse
 $exe = Join-Path $testDir 'FrameForge.exe'
 $shots = Join-Path $root 'screenshots'
 

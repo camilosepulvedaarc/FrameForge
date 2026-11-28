@@ -25,7 +25,7 @@ add_executable(frameforge-cli src/main.cpp)
 target_link_libraries(frameforge-cli PRIVATE ffcore)
 
 # The app: window with live preview and controls (WebView2 page in ui/).
-add_executable(FrameForge WIN32 src/gui_main.cpp src/ui/app_window.cpp src/system_check.cpp src/app.rc)
+add_executable(FrameForge WIN32 src/gui_main.cpp src/ui/app_window.cpp src/ui/fullscreen_controls.cpp src/system_check.cpp src/app.rc)
 target_include_directories(FrameForge PRIVATE third_party/webview2/include)
 target_link_libraries(FrameForge PRIVATE ffcore dcomp
     ${CMAKE_SOURCE_DIR}/third_party/webview2/lib/WebView2LoaderStatic.lib advapi32 version shlwapi)

@@ -42,17 +42,19 @@ Every number in the app is measured live on your PC. Nothing is estimated.
    - Once FrameForge is capturing the stream, its window stays on top, even over fullscreen Chrome, so you can still reach its buttons.
    - **If Chrome is already fullscreen and you can't see FrameForge:** press the **Windows key**, type "FrameForge" and press Enter. **Alt+Tab** also works if it's already open.
 3. **Pick your settings** (see the recommendations below). The live preview has a before/after split, so you can drag the handle and compare.
-4. Click **Play fullscreen**. FrameForge's picture now covers the screen, and your controller still talks to the stream underneath.
-5. Press **Ctrl+Alt+F** to leave fullscreen.
+4. Click **Play fullscreen**. FrameForge's picture now covers the screen, and your controller still talks to the stream underneath. The mouse cursor hides after 2 seconds without moving.
+5. To leave fullscreen, press **Ctrl+Alt+F**, or move the mouse and click the round **✕** in the top-right corner.
 
 ### Read this about fullscreen
 
-In fullscreen, FrameForge only *shows* the picture. The stream window behind it keeps the focus, which is how your controller keeps working. That has a catch:
+FrameForge only *shows* the picture. The stream window (Chrome) keeps the focus, which is how your controller keeps working. FrameForge works to keep it that way:
 
-- **If you click something else,** like FrameForge's own window, the taskbar or another app, Chrome loses focus. The Xbox stream notices that and can stop taking your input or pause.
+- **Clicking FrameForge's own window is fine.** As soon as you let go of the mouse button, FrameForge hands focus straight back to Chrome, so you don't have to Alt+Tab. The Settings page is the exception, because it needs focus so you can type.
+- **Clicks in fullscreen go to the stream,** even while the cursor is hidden.
+- **Leaving fullscreen keeps the focus on the stream,** so the game doesn't pause.
 - **FrameForge closes fullscreen on its own** if another app stays in front for more than a second and a half, or if the stream window is minimized, so it never hides what you're doing.
 
-If it ever gets confusing, **press Ctrl+Alt+F**. That always gets you out. Then click the stream window once, so it has focus again, and press **Play fullscreen** again.
+If the stream ever stops taking your controller, click the stream once or press Alt+Tab to get back to Chrome. **Ctrl+Alt+F** always gets you out of fullscreen.
 
 ## Recommended settings for GTA 6
 
@@ -104,7 +106,7 @@ If another app already uses Ctrl+Alt+F, FrameForge won't go fullscreen, because 
 
 - **"Windows protected your PC" when installing:** click *More info → Run anyway*. The installer isn't signed.
 - **No picture / "Pick your stream window":** the stream window can't be minimized while FrameForge captures it.
-- **The game stops responding to the controller:** the stream lost focus. Press Ctrl+Alt+F, click the stream window, and go fullscreen again.
+- **The game stops responding to the controller:** the stream lost focus. Click the stream window or Alt+Tab to Chrome. FrameForge's `session.log` records what took the focus ("Stream lost focus to: …"), which helps if you report it.
 - **Something else:** FrameForge writes `session.log` next to itself (`%LOCALAPPDATA%\Programs\FrameForge`) with one line of numbers per second.
 
 ## Build it yourself

@@ -14,6 +14,7 @@
 #include "engine.h"
 #include "system_check.h"
 #include "ui/app_window.h"
+#include "ui/fullscreen_controls.h"
 
 // ---- Tiny JSON helpers (messages are small and flat) ----
 static std::wstring JsonValue(const std::wstring& j, const std::wstring& key) {
@@ -186,6 +187,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (startDeband >= 0) engine.Config().deband = startDeband == 1;
         if (startSharp >= 0) engine.Config().sharpenAmount = std::clamp(startSharp, 0.0, 1.0);
         std::unique_ptr<Presenter> preview, overlay;
+        std::unique_ptr<FullscreenControls> fsControls;  // hidden cursor + X button while fullscreen
         RECT slot{};
         bool slotVisible = false, split = true, statsOverlay = savedStats;
         bool hotkeyStopOk = false;  // Ctrl+Alt+F registered: the only way out of fullscreen
@@ -226,16 +228,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             overlay = std::make_unique<Presenter>(device.get(), MonitorFromWindow(engine.Source(), MONITOR_DEFAULTTONEAREST),
                                                   false, false);
             awaySince = 0;
+            fsControls = std::make_unique<FullscreenControls>(MonitorFromWindow(engine.Source(), MONITOR_DEFAULTTONEAREST));
             win->HidePreview();
             SetForegroundWindow(engine.Source());  // the stream gets the controller
             engine.Log(L"Fullscreen on");
             post(L"{\"type\":\"fullscreen\",\"on\":true}");
         };
-        auto leaveFullscreen = [&] {
+        auto leaveFullscreen = [&](const wchar_t* why) {
             if (!overlay) return;
+            fsControls.reset();
             overlay.reset();
-            SetForegroundWindow(win->Hwnd());
-            engine.Log(L"Fullscreen off");
+            // Still streaming: the stream keeps focus (controller keeps working). Otherwise, show FrameForge.
+            if (!engine.Live()) SetForegroundWindow(win->Hwnd());
+            engine.Log(std::wstring(L"Fullscreen off (") + why + L")");
             post(L"{\"type\":\"fullscreen\",\"on\":false}");
         };
         auto snapshot = [&] {
@@ -315,7 +320,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             } else if (type == L"splitPos") {
                 splitX = float(JsonNum(m, L"x"));
             } else if (type == L"fullscreen") {
-                overlay ? leaveFullscreen() : enterFullscreen();
+                overlay ? leaveFullscreen(L"button in the app") : enterFullscreen();
             } else if (type == L"snapshot") {
                 snapshot();
             } else if (type == L"sharpen") {
@@ -374,7 +379,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         auto onMessage = [&](const std::wstring& m) { guarded(L"That action", [&] { onMessageUnguarded(m); }); };
         auto onHotkey = [&](int id) {
             guarded(L"That hotkey", [&] {
-                if (id == Presenter::kHotkeyStop) overlay ? leaveFullscreen() : enterFullscreen();
+                if (id == Presenter::kHotkeyStop) overlay ? leaveFullscreen(L"Ctrl+Alt+F") : enterFullscreen();
                 else if (id == Presenter::kHotkeyMode) {
                     engine.CycleMode();
                     sendMode();
@@ -481,16 +486,48 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 const bool ours = !fg || fg == engine.Source() || fg == window.Hwnd() || fg == overlay->Hwnd() ||
                                   fgPid == srcPid || fgPid == GetCurrentProcessId();
                 if (IsIconic(engine.Source())) {
-                    leaveFullscreen();
+                    leaveFullscreen(L"stream window minimized");
                     post(L"{\"type\":\"error\",\"text\":\"Fullscreen closed: the stream window was minimized.\"}");
                 } else if (ours) {
                     awaySince = 0;
                 } else if (!awaySince) {
                     awaySince = GetTickCount();
                 } else if (GetTickCount() - awaySince > 1500) {
-                    leaveFullscreen();
+                    leaveFullscreen((L"another app in front: " + CleanTitle(fg)).c_str());
                     post(L"{\"type\":\"error\",\"text\":\"Fullscreen closed because another app came to the front.\"}");
                 }
+            }
+            // Clicking FrameForge's window can take focus from the stream (Cam: "you click once and it stops,
+            // Alt+Tab and it's okay"). While streaming (not on Settings, where typing needs focus), do that Alt+Tab
+            // automatically: once the click is released, focus goes back to the stream.
+            if (window.GameMode() && engine.Live() && !overlay && !IsIconic(engine.Source())) {
+                HWND fg = GetForegroundWindow();
+                DWORD fgPid = 0;
+                if (fg) GetWindowThreadProcessId(fg, &fgPid);
+                const bool ours = fg && (fg == window.Hwnd() || GetAncestor(fg, GA_ROOTOWNER) == window.Hwnd() ||
+                                         fgPid == GetCurrentProcessId());
+                const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
+                                         GetAsyncKeyState(VK_MBUTTON)) & 0x8000;
+                if (ours && !buttonDown && SetForegroundWindow(engine.Source()))
+                    engine.Log(L"Focus given back to the stream");
+            }
+            if (fsControls) {
+                fsControls->Update();
+                if (fsControls->CloseRequested()) leaveFullscreen(L"X button");
+            }
+            // Diagnosis: when the stream stops being the focused window, log what took focus (Xbox pauses or
+            // leaves its own fullscreen when the stream loses focus).
+            if (engine.Live()) {
+                static bool sourceHadFocus = false;
+                HWND fg = GetForegroundWindow();
+                const bool has = fg == engine.Source();
+                if (sourceHadFocus && !has) {
+                    wchar_t cls[64] = {};
+                    if (fg) GetClassNameW(fg, cls, 64);
+                    engine.Log(L"Stream lost focus to: " + (fg ? CleanTitle(fg) : std::wstring(L"(nothing)")) + L" [" + cls + L"]" +
+                               (overlay ? L" (fullscreen on)" : L""));
+                }
+                sourceHadFocus = has;
             }
             // Finished PC check: show it (and log it for diagnosis).
             if (checksJob.valid() && checksJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
@@ -516,7 +553,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             engine.Step();
             if (engine.Live() != wasLive) {  // source picked, lost or closed
                 wasLive = engine.Live();
-                if (!wasLive) leaveFullscreen();
+                if (!wasLive) leaveFullscreen(L"stream closed");
                 sendSource();
             }
             // While streaming (and not typing in Settings), FrameForge stays on top without taking focus,
@@ -618,13 +655,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 }
                 // Anything else (e.g. the source window vanished mid-capture): drop the source, keep the app.
                 engine.Log(L"Frame loop error: " + std::wstring(e.message()));
-                leaveFullscreen();
+                leaveFullscreen(L"error");
                 engine.ClearSource();
                 post(L"{\"type\":\"error\",\"text\":\"Capture stopped: " + Esc(std::wstring(e.message())) + L"\"}");
             } catch (std::exception const& e) {
                 std::string w = e.what();
                 engine.Log(L"Frame loop error: " + std::wstring(w.begin(), w.end()));
-                leaveFullscreen();
+                leaveFullscreen(L"error");
                 engine.ClearSource();
             }
         }
