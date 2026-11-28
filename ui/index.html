@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FrameForge</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-stream" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-perf" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-arrows" viewBox="0 0 24 24"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  </defs>
+</svg>
+
+<div class="bg" id="bg"></div>
+<div class="toast" id="toast"></div>
+<div class="app">
+  <!-- Left: brand + navigation -->
+  <nav class="nav">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="3" y="9" width="22" height="16" rx="4" fill="#4B2C66"/>
+        <rect x="9" y="14" width="22" height="16" rx="4" fill="#6A3F8C"/>
+        <rect x="15" y="19" width="22" height="16" rx="4" fill="none" stroke="#4EE0A0" stroke-width="2.2"/>
+      </svg>
+      <div>
+        <div class="brand-name">FrameForge</div>
+        <div class="brand-sub">Smoother streams</div>
+      </div>
+    </div>
+    <button class="nav-item active" data-page="stream"><svg class="i"><use href="#i-stream"/></svg>Stream</button>
+    <button class="nav-item" data-page="perf"><svg class="i"><use href="#i-perf"/></svg>Performance</button>
+    <button class="nav-item" data-page="settings"><svg class="i"><use href="#i-settings"/></svg>Settings<span class="nav-badge hidden" id="nav-check"></span></button>
+    <div class="nav-foot">Every number here is measured live on this PC.</div>
+  </nav>
+
+  <!-- Centre -->
+  <main class="main">
+    <!-- Stream page -->
+    <section class="page active" id="page-stream">
+      <div class="preview" id="preview">
+        <div class="preview-slot" id="preview-slot">
+          <div class="placeholder"><span id="placeholder-text">Live game picture</span></div>
+        </div>
+        <div class="chip tl"><span class="dot"></span>Live <span class="src" id="chip-src">Play XBOX – Google Chrome</span></div>
+        <div class="chip tr"><span><span id="chip-fps">60</span> fps</span></div>
+        <div class="split-line" id="split-line"></div>
+        <button class="split-handle" id="split-handle" aria-label="Drag to compare"><svg class="i"><use href="#i-arrows"/></svg></button>
+        <div class="split-label left"><b>Stream</b><span id="lbl-in">30 fps</span></div>
+        <div class="split-label right"><b>FrameForge</b><span><em id="lbl-out">60 fps</em> · <span id="lbl-mode">Fast</span></span></div>
+        <div class="tools">
+          <button class="tool" id="btn-snap" title="Save snapshot (Ctrl+Alt+S)"><svg class="i"><use href="#i-camera"/></svg></button>
+          <button class="tool on" id="btn-split" title="Before / after split"><svg class="i"><use href="#i-split"/></svg></button>
+          <button class="tool" id="btn-full" title="Fullscreen (Ctrl+Alt+F to leave)"><svg class="i"><use href="#i-max"/></svg></button>
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Frame generation</span><svg class="i" style="color:var(--muted)"><use href="#i-layers"/></svg></div>
+          <div class="seg" id="mode">
+            <button data-mode="fast">Fast</button>
+            <button data-mode="blend" class="on">Blend</button>
+            <button data-mode="off">Off</button>
+          </div>
+          <div class="card-text" id="mode-text">Cross-fades between real frames. Never tears; fast motion can look doubled.</div>
+          <div class="sub"><span>Output</span><div class="seg mini" id="fps-seg"><button data-fps="60" class="on">60 fps</button><button data-fps="120">120 fps</button></div></div>
+          <div class="sub" id="fade-row"><span>Fade</span><div class="seg mini" id="fade-seg"><button data-fade="0.5" class="on">Quick</button><button data-fade="1">Full</button></div></div>
+          <div class="sub"><span>Smooth pacing</span><button class="toggle sm on" id="tg-pacing" aria-label="Smooth pacing"></button></div>
+          <div class="sub" id="ghost-row"><span>Ghost reduction</span><b id="ghost-val">60%</b></div>
+          <input class="slider" id="ghost" type="range" min="0" max="100" value="60" aria-label="Ghost reduction">
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Sharpen <small class="tag">AMD FSR 1</small></span><button class="toggle on" id="tg-sharpen" aria-label="Sharpen"></button></div>
+          <input class="slider" id="sharpness" type="range" min="0" max="100" value="30" aria-label="Sharpening strength">
+          <div class="card-text">Upscales the stream to your screen and sharpens it. Compare with the split.</div>
+          <div class="sub"><span>Calm in fast motion</span><button class="toggle sm on" id="tg-calm" aria-label="Calm in fast motion"></button></div>
+          <div class="sub"><span>Smooth gradients</span><button class="toggle sm on" id="tg-deband" aria-label="Smooth gradients (deband)" title="Smooths the banding in skies, smoke and dark areas"></button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Stats in fullscreen</span><button class="toggle" id="tg-stats" aria-label="Stats in fullscreen"></button></div>
+          <div class="card-text">Small live numbers in a corner while you play.</div>
+        </div>
+      </div>
+
+      <div class="primary-row">
+        <button class="primary" id="btn-play"><svg><use href="#i-play"/></svg>Play fullscreen <kbd>Ctrl+Alt+F to leave</kbd></button>
+      </div>
+    </section>
+
+    <!-- Performance page -->
+    <section class="page" id="page-perf">
+      <div class="card graph-card">
+        <div class="card-head"><span class="card-title">Frame rate, last 60 seconds</span>
+          <div class="legend"><span><i style="background:var(--accent)"></i>Output</span><span><i style="background:#9C7BC4"></i>Unique from stream</span></div>
+        </div>
+        <svg class="graph" id="graph-fps" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="card graph-card">
+        <div class="card-head"><span class="card-title">GPU time per new frame (ms)</span>
+          <div class="legend"><span><i style="background:var(--accent)"></i>Motion search</span></div>
+        </div>
+        <svg class="graph" id="graph-gpu" preserveAspectRatio="none"></svg>
+      </div>
+    </section>
+
+    <!-- Settings page -->
+    <section class="page" id="page-settings">
+      <div class="card">
+        <div class="card-head"><span class="card-title">PC check</span><button class="btn icon" id="btn-recheck" title="Check again"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+        <div class="card-text">The NVIDIA, Chrome and Windows settings that matter for a sharp, smooth stream. FrameForge only reads them; Fix opens the place to change each one.</div>
+        <div class="checks" id="checks"><div class="card-text">Checking…</div></div>
+      </div>
+      <div class="card">
+        <span class="card-title">Settings</span>
+        <div class="setting"><b>Output frame rate</b><select id="set-fps"><option>60</option><option>120</option></select><span class="card-text">60 doubles a 30 fps game. 120 adds three in-between frames per real one.</span></div>
+        <div class="setting"><b>Motion search range</b><select id="set-search"><option value="64">64 px</option><option value="128" selected>128 px</option><option value="256">256 px</option></select><span class="card-text">How far an object can move between frames and still be tracked. Higher costs more GPU time.</span></div>
+        <div class="setting"><b>Repeat detection</b><input id="set-thr" type="number" step="0.05" min="0.05" max="0.95" value="0.30"><span class="card-text">A frame counts as a repeat if it changes less than this share of a typical new frame. Raise it if repeats slip through, lower it if real frames get dropped.</span></div>
+        <div class="setting"><b>Crop (left, top, right, bottom)</b><input id="set-crop" value="0, 0, 0, 0"><span class="card-text">Cuts browser bars or borders off the captured window, in pixels.</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right column -->
+  <aside class="side">
+    <div class="card">
+      <span class="label">Source</span>
+      <div class="source-name" id="src-name">Play XBOX – Google Chrome</div>
+      <div class="status" id="src-status"><span class="dot"></span><span><b>Capturing</b> · <span id="src-in">60</span> fps in</span></div>
+      <div class="btn-row">
+        <button class="btn" id="btn-pick">Change window</button>
+        <button class="btn icon" id="btn-refresh" title="Refresh the list"><svg class="i"><use href="#i-refresh"/></svg></button>
+      </div>
+      <div class="menu" id="menu"></div>
+    </div>
+
+    <div class="card live-card">
+      <span class="label">Live</span>
+      <div class="big"><span class="big-num" id="n-out">60.0</span><span class="big-unit">fps out</span></div>
+      <div class="rows">
+        <div class="row"><span>Unique frames</span><b id="n-unique">30.0<small>fps</small></b></div>
+        <div class="row"><span>Repeats dropped</span><b id="n-rep">50%</b></div>
+        <div class="row"><span>GPU time</span><b id="n-gpu">1.3<small>ms</small></b></div>
+        <div class="row"><span>No motion match</span><b id="n-nomatch">1%</b></div>
+        <div class="row"><span title="From the moment Chrome shows a frame to when FrameForge's copy reaches the screen, measured by Windows">Added delay <small>(measured)</small></span><b id="n-delay">–</b></div>
+      </div>
+      <svg class="spark" id="spark" preserveAspectRatio="none"></svg>
+      <div class="spark-cap"><span>Output fps, last 60 s</span><span id="spark-range"></span></div>
+    </div>
+
+    <div class="card">
+      <span class="label">Hotkeys</span>
+      <div class="keys">
+        <kbd class="k">Ctrl+Alt+F</kbd><span>Leave fullscreen</span>
+        <kbd class="k">Ctrl+Alt+M</kbd><span>Switch mode</span>
+        <kbd class="k">Ctrl+Alt+S</kbd><span>Save snapshot</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

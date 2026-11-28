@@ -1,0 +1,7 @@
+build/
+*.log
+screenshots/
+# The installer is uploaded to GitHub Releases, not the repo.
+installer/Output/
+# Private working notes.
+PROJECT_MAP.md

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>FrameForge test clip</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{width:100%;height:100%;display:block}</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+// Repeatable 30 fps test clip: a frame counter, a moving box, and a spinning bar.
+// Each new frame is drawn only on a 30 fps tick, like a 30 fps game.
+// Options (in the URL after ?, joined with &):
+//   dup      repaint 60 times a second while the picture changes 30 times (like Xbox Remote Play)
+//   pan=N    textured background scrolls left N px per frame (like a camera pan); default: plain stripes
+//   box=N    box speed in px per frame (default 12)
+const q = new URLSearchParams(location.search);
+const dup = q.has('dup');
+const pan = q.has('pan') ? Number(q.get('pan')) : 0;
+const boxSpeed = q.has('box') ? Number(q.get('box')) : 12;
+// stopgo: camera-like pan that runs fast (30 px/frame) for 1 s, eases to a stop over 0.5 s, holds still 1.5 s, repeats.
+// Checks that real frames right after a stop aren't mistaken for repeats.
+const stopgo = q.has('stopgo');
+const bands = q.has('bands');  // banded gradient background, for checking deband
+// jitter (with dup): a scrambled pattern of real frames shows up 1 repaint (17 ms) late, so frames arrive 17/33/50 ms
+// apart like the Xbox stream does. Checks Smooth pacing.
+const jitter = q.has('jitter');
+const late = (k) => (Math.imul(k ^ 0x5bd1e995, 0x27d4eb2d) >>> 13) & 1;
+const panPos = (frame) => { let p = 0; for (let f = 0; f < frame; f++) { const k = f % 90; p += k < 30 ? 30 : k < 45 ? 30 * (45 - k) / 15 : 0; } return p; };
+// noise=N: fresh random noise (about +-N/255) on every repaint, so repeated frames are not pixel-identical,
+// like a compressed video stream.
+const noiseAmp = q.has('noise') ? Number(q.get('noise')) : 0;
+const noiseTex = document.createElement('canvas'); noiseTex.width = noiseTex.height = 256;
+if (noiseAmp) {
+  const nt = noiseTex.getContext('2d'), img = nt.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() < 0.5 ? 0 : 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = Math.random() * noiseAmp * 2;
+  }
+  nt.putImageData(img, 0, 0);
+}
+const c = document.getElementById('c'), g = c.getContext('2d');
+
+// Fixed random texture for the pan background (same every run).
+const tex = document.createElement('canvas'); tex.width = 1280; tex.height = 720;
+{
+  const t = tex.getContext('2d');
+  let seed = 12345;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  t.fillStyle = '#202428'; t.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 900; i++) {
+    const v = 40 + Math.floor(rnd() * 150);
+    t.fillStyle = `rgb(${v},${Math.floor(v * (0.7 + rnd() * 0.5))},${Math.floor(v * (0.6 + rnd() * 0.6))})`;
+    const x = rnd() * 1280, y = rnd() * 720, s = 6 + rnd() * 40;
+    if (rnd() < 0.5) t.fillRect(x, y, s, s * (0.3 + rnd()));
+    else { t.beginPath(); t.arc(x, y, s / 2, 0, 7); t.fill(); }
+  }
+}
+
+let clicks = 0;
+document.addEventListener('mousedown', () => clicks++);
+const t0 = performance.now();
+let lastPaint = -1;
+function tick(now) {
+  const paint = Math.floor((now - t0) / (1000 / (dup ? 60 : 30)));
+  if (paint !== lastPaint) {
+    lastPaint = paint;
+    let frame = dup ? Math.floor(paint / 2) : paint;
+    if (dup && jitter && 2 * frame + late(frame) > paint) frame -= 1;
+    if (pan || stopgo) {
+      const off = -((stopgo ? panPos(frame) : frame * pan) % 1280);
+      g.drawImage(tex, off, 0); g.drawImage(tex, off + 1280, 0);
+    } else if (bands) {
+      // Banded "sky": 40 px steps 2/255 apart, like a compressed gradient. Bottom right: a fine 1 px
+      // checker 12/255 apart (real detail that debanding must keep).
+      for (let x = 0; x < 1280; x += 40) { const v = 40 + (x / 40) * 2; g.fillStyle = `rgb(${v},${v + 10},${v + 30})`; g.fillRect(x, 0, 40, 720); }
+      for (let y = 560; y < 700; y++) for (let x = 1000; x < 1260; x += 2) { const v = 60 + ((y & 1) ? 12 : 0); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x + (y & 1), y, 1, 1); }
+    } else {
+      g.fillStyle = '#111'; g.fillRect(0, 0, 1280, 720);
+      for (let x = 0; x < 1280; x += 80) { g.fillStyle = (x / 80) % 2 ? '#1c1c1c' : '#222'; g.fillRect(x, 0, 80, 720); }
+    }
+    const x = (frame * boxSpeed) % 1180;
+    g.fillStyle = '#e8e8e8'; g.fillRect(x, 300, 100, 100);
+    g.save(); g.translate(1100, 160); g.rotate(frame * 0.1);
+    g.fillStyle = '#4da3ff'; g.fillRect(-90, -8, 180, 16); g.restore();
+    g.fillStyle = '#fff'; g.font = 'bold 96px Consolas, monospace';
+    g.fillText(String(frame).padStart(5, '0'), 40, 130);
+    g.font = '28px Consolas, monospace'; g.fillStyle = '#aaa';
+    g.fillText('frame @ 30 fps', 44, 175);
+    // For FrameForge's focus tests: does this page have keyboard focus, and how many clicks reached it?
+    g.fillStyle = document.hasFocus() ? '#4ee0a0' : '#ff6b6b';
+    g.fillText(`focus ${document.hasFocus() ? 'yes' : 'no'} · clicks ${clicks}`, 44, 215);
+    if (noiseAmp) {
+      const ox = -Math.floor(Math.random() * 256), oy = -Math.floor(Math.random() * 256);
+      for (let y = oy; y < 720; y += 256) for (let x = ox; x < 1280; x += 256) g.drawImage(noiseTex, x, y);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
