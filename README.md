@@ -1,8 +1,12 @@
-# FrameForge
+# FrameForge: smoother GTA 6 through Xbox Remote Play
 
-A free Windows app that makes game streams look smoother and sharper. I built it for Xbox Remote Play in the browser (xbox.com/play), where a 30 fps game arrives as an uneven, compressed video. It works with any window you can see on screen.
+**Play GTA 6 from your Xbox on your PC, smoother and sharper.** GTA 6 runs at 30 fps on console. Streamed to your PC with Xbox Remote Play, it arrives as uneven, compressed 30 fps video. FrameForge turns that into a steady 60 or 120 fps picture, sharpened for your screen. It's free and open source.
 
-What it does:
+I built it because I play GTA 6 this way myself, on a 240 Hz PC screen, and the raw stream felt choppy. It works with any game you stream through xbox.com/play, and with any other window you can see on screen.
+
+> **No login, no account, no "GTA 6 PC" download.** FrameForge never asks for your Microsoft, Xbox or Rockstar details. It only looks at the stream window you already have open. All the code is here to read. If someone sends you a "GTA 6 PC" or "GTA 6 DLSS" tool that asks for logins or disables your antivirus, don't run it.
+
+What it does for GTA 6:
 
 - **Drops repeated frames.** A 30 fps game in a 60 fps stream sends every picture twice. FrameForge spots the repeats and keeps only the real frames.
 - **Adds in-between frames.** It turns those 30 real frames into 60 or 120 frames a second.
@@ -33,7 +37,7 @@ Every number in the app is measured live on your PC. Nothing is estimated.
 ## How to use it
 
 1. **Open FrameForge first**, from the desktop shortcut or the Start menu.
-2. **Open your stream** in Chrome and press **F11** so it fills the screen. NVIDIA's RTX Video Super Resolution only upscales the video when Chrome is fullscreen.
+2. **Start GTA 6 on your Xbox through Remote Play** at xbox.com/play in Chrome, and press **F11** so it fills the screen. NVIDIA's RTX Video Super Resolution only upscales the video when Chrome is fullscreen.
    - FrameForge picks the window with "Xbox" in its title on its own. If it doesn't, click **Change window** and choose your stream.
    - Once FrameForge is capturing the stream, its window stays on top, even over fullscreen Chrome, so you can still reach its buttons.
    - **If Chrome is already fullscreen and you can't see FrameForge:** press the **Windows key**, type "FrameForge" and press Enter. **Alt+Tab** also works if it's already open.
@@ -50,9 +54,9 @@ In fullscreen, FrameForge only *shows* the picture. The stream window behind it 
 
 If it ever gets confusing, **press Ctrl+Alt+F**. That always gets you out. Then click the stream window once, so it has focus again, and press **Play fullscreen** again.
 
-## Recommended settings
+## Recommended settings for GTA 6
 
-This is what I use:
+This is what I use for GTA 6 (Xbox, 30 fps, streamed to a 1440p 240 Hz screen):
 
 | Setting | Value |
 |---|---|
@@ -132,4 +136,4 @@ FrameForge is MIT licensed (see `LICENSE`). It includes:
 
 Their notices are in `THIRD-PARTY-NOTICES.txt`.
 
-FrameForge isn't affiliated with Microsoft, Xbox, NVIDIA or AMD.
+FrameForge is a fan-made tool. It isn't affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Microsoft, Xbox, NVIDIA or AMD. Grand Theft Auto and GTA are trademarks of Take-Two Interactive. FrameForge doesn't touch the game itself: it only processes the video of the stream on your own PC.
