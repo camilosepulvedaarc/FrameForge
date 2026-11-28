@@ -32,8 +32,11 @@ Every number in the app is measured live on your PC. Nothing is estimated.
 
 ## How to use it
 
-1. **Open your stream** in Chrome and press **F11** so it fills the screen. NVIDIA's RTX Video Super Resolution only upscales the video when Chrome is fullscreen.
-2. **Open FrameForge.** It picks the window with "Xbox" in its title on its own. If not, click **Change window** and choose your stream.
+1. **Open FrameForge first**, from the desktop shortcut or the Start menu.
+2. **Open your stream** in Chrome and press **F11** so it fills the screen. NVIDIA's RTX Video Super Resolution only upscales the video when Chrome is fullscreen.
+   - FrameForge picks the window with "Xbox" in its title on its own. If it doesn't, click **Change window** and choose your stream.
+   - Once FrameForge is capturing the stream, its window stays on top, even over fullscreen Chrome, so you can still reach its buttons.
+   - **If Chrome is already fullscreen and you can't see FrameForge:** press the **Windows key**, type "FrameForge" and press Enter. **Alt+Tab** also works if it's already open.
 3. **Pick your settings** (see the recommendations below). The live preview has a before/after split, so you can drag the handle and compare.
 4. Click **Play fullscreen**. FrameForge's picture now covers the screen, and your controller still talks to the stream underneath.
 5. Press **Ctrl+Alt+F** to leave fullscreen.
