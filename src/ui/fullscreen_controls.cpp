@@ -1,5 +1,7 @@
 #include "ui/fullscreen_controls.h"
 
+#include <windowsx.h>
+
 #include <algorithm>
 #include <objidl.h>
 namespace Gdiplus {  // GDI+ headers expect min/max, which NOMINMAX turns off
@@ -34,13 +36,12 @@ FullscreenControls::FullscreenControls(HMONITOR monitor) {
     Gdiplus::GdiplusStartupInput in;
     Gdiplus::GdiplusStartup(&gdiplus_, &in, nullptr);
 
-    // Nearly invisible (alpha 1 of 255, so it still catches the mouse) and with no cursor: while it's up, the
-    // cursor over the picture is hidden.
-    hider_ = MakeWindow(L"FrameForgeCursorHider", HiderProc, nullptr, this);
-    if (hider_) {
-        SetLayeredWindowAttributes(hider_, 0, 1, LWA_ALPHA);
-        SetWindowPos(hider_, HWND_TOPMOST, monitor_.left, monitor_.top, monitor_.right - monitor_.left,
-                     monitor_.bottom - monitor_.top, SWP_NOACTIVATE);
+    // Nearly invisible (alpha 1 of 255, so it still catches the mouse), always over the picture, never activated.
+    catcher_ = MakeWindow(L"FrameForgeMouseCatcher", CatcherProc, nullptr, this);
+    if (catcher_) {
+        SetLayeredWindowAttributes(catcher_, 0, 1, LWA_ALPHA);
+        SetWindowPos(catcher_, HWND_TOPMOST, monitor_.left, monitor_.top, monitor_.right - monitor_.left,
+                     monitor_.bottom - monitor_.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     button_ = MakeWindow(L"FrameForgeCloseButton", ButtonProc, LoadCursorW(nullptr, IDC_HAND), this);
     if (button_) {
@@ -54,14 +55,15 @@ FullscreenControls::FullscreenControls(HMONITOR monitor) {
 }
 
 FullscreenControls::~FullscreenControls() {
-    if (hider_) DestroyWindow(hider_);
+    if (catcher_) DestroyWindow(catcher_);
     if (button_) DestroyWindow(button_);
     if (gdiplus_) Gdiplus::GdiplusShutdown(gdiplus_);
 }
 
-void FullscreenControls::ShowCursorAgain() {
-    if (hider_) ShowWindow(hider_, SW_HIDE);
-    hidden_ = false;
+std::vector<FullscreenControls::Input> FullscreenControls::TakeInput() {
+    std::vector<Input> out;
+    out.swap(input_);
+    return out;
 }
 
 void FullscreenControls::Update() {
@@ -71,7 +73,7 @@ void FullscreenControls::Update() {
     if (p.x != last_.x || p.y != last_.y) {
         last_ = p;
         lastMove_ = now;
-        if (hidden_) ShowCursorAgain();
+        hidden_ = false;  // the catcher shows the arrow again (WM_SETCURSOR on the move)
     }
     const bool onScreen = PtInRect(&monitor_, p) != FALSE;
     const bool idle = now - lastMove_ > kIdleMs;
@@ -81,9 +83,9 @@ void FullscreenControls::Update() {
         else ShowWindow(button_, SW_HIDE);
         buttonShown_ = wantButton;
     }
-    if (hider_ && idle && onScreen && !hover_ && !hidden_) {
-        SetWindowPos(hider_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (idle && !hover_ && !hidden_) {
         hidden_ = true;
+        if (catcher_ && WindowFromPoint(p) == catcher_) SetCursor(nullptr);  // hide it now, not on the next move
     }
 }
 
@@ -128,39 +130,29 @@ void FullscreenControls::Paint() {
     ReleaseDC(nullptr, screen);
 }
 
-LRESULT CALLBACK FullscreenControls::HiderProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+LRESULT CALLBACK FullscreenControls::CatcherProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     FullscreenControls* self = Self(h);
     switch (msg) {
     case WM_MOUSEACTIVATE:
-        return MA_NOACTIVATE;
+        return MA_NOACTIVATE;  // clicking it never takes focus
     case WM_SETCURSOR:
-        SetCursor(nullptr);
+        SetCursor(self && self->hidden_ ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
         return TRUE;
     case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
     case WM_RBUTTONDOWN:
-    case WM_MBUTTONDOWN:
-    case WM_MOUSEWHEEL: {
-        // A click or scroll while the cursor is hidden: step aside and hand it to the stream underneath.
+    case WM_RBUTTONUP:
+    case WM_MOUSEWHEEL:
         if (self) {
-            self->ShowCursorAgain();
+            // Client coordinates (screen coordinates for the wheel) -> screen.
+            POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            if (msg != WM_MOUSEWHEEL) ClientToScreen(h, &pt);
+            self->input_.push_back({msg, pt, msg == WM_MOUSEWHEEL ? short(GET_WHEEL_DELTA_WPARAM(w)) : short(0)});
             self->lastMove_ = GetTickCount64();
+            self->hidden_ = false;
+            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
         }
-        // The press already happened (here), so Windows counts the button as down: release it, then press it
-        // again, so the stream sees a whole new press (and the real release that follows).
-        INPUT in[2]{};
-        in[0].type = in[1].type = INPUT_MOUSE;
-        UINT n = 2;
-        if (msg == WM_MOUSEWHEEL) {
-            in[0].mi.dwFlags = MOUSEEVENTF_WHEEL;
-            in[0].mi.mouseData = DWORD(GET_WHEEL_DELTA_WPARAM(w));
-            n = 1;
-        } else {
-            in[0].mi.dwFlags = msg == WM_LBUTTONDOWN ? MOUSEEVENTF_LEFTUP : msg == WM_RBUTTONDOWN ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_MIDDLEUP;
-            in[1].mi.dwFlags = msg == WM_LBUTTONDOWN ? MOUSEEVENTF_LEFTDOWN : msg == WM_RBUTTONDOWN ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_MIDDLEDOWN;
-        }
-        SendInput(n, in, sizeof(INPUT));
         return 0;
-    }
     }
     return DefWindowProcW(h, msg, w, l);
 }

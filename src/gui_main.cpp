@@ -250,6 +250,47 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (!base.empty()) post(L"{\"type\":\"snapshot\",\"path\":\"" + Esc(base) + L"-*.bmp\"}");
         };
 
+        // A point on a picture of the stream (area sw x sh, letterboxed like the presenter draws it) -> the stream
+        // window's client coordinates. False if the point is on the black bars.
+        auto toStream = [&](double px, double py, double sw, double sh, POINT& out) {
+            RECT reg = engine.Region(), cl = engine.ClientInTexture();
+            double rw = reg.right - reg.left, rh = reg.bottom - reg.top;
+            if (!engine.Live() || sw <= 0 || sh <= 0 || rw <= 0 || rh <= 0) return false;
+            double scale = std::min(sw / rw, sh / rh), dw = rw * scale, dh = rh * scale;
+            double ox = (sw - dw) / 2, oy = (sh - dh) / 2;
+            if (px < ox || px >= ox + dw || py < oy || py >= oy + dh) return false;
+            out = {LONG(reg.left + (px - ox) / scale) - cl.left, LONG(reg.top + (py - oy) / scale) - cl.top};
+            return true;
+        };
+        // Sends one mouse action to the stream at client point c, and makes sure the stream has focus (it's what
+        // Xbox needs to keep playing). The click comes from Cam's own input, so Windows allows the focus change.
+        auto toStreamInput = [&](UINT msg, POINT c, short wheel) {
+            HWND src = engine.Source();
+            if (!src) return;
+            if (GetForegroundWindow() != src) SetForegroundWindow(src);
+            LPARAM lp = MAKELPARAM(c.x, c.y);
+            switch (msg) {
+            case WM_LBUTTONDOWN:
+                PostMessageW(src, WM_MOUSEMOVE, 0, lp);
+                PostMessageW(src, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+                break;
+            case WM_RBUTTONDOWN:
+                PostMessageW(src, WM_MOUSEMOVE, 0, lp);
+                PostMessageW(src, WM_RBUTTONDOWN, MK_RBUTTON, lp);
+                break;
+            case WM_LBUTTONUP:
+            case WM_RBUTTONUP:
+                PostMessageW(src, msg, 0, lp);
+                break;
+            case WM_MOUSEWHEEL: {  // the wheel takes screen coordinates
+                POINT s = c;
+                ClientToScreen(src, &s);
+                PostMessageW(src, WM_MOUSEWHEEL, MAKEWPARAM(0, WORD(wheel)), MAKELPARAM(s.x, s.y));
+                break;
+            }
+            }
+        };
+
         // Errors inside a WebView2 message or hotkey must not unwind through Windows' or WebView2's own code.
         auto guarded = [&](const wchar_t* what, auto&& fn) {
             try {
@@ -287,24 +328,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             } else if (type == L"gameClick") {
                 // A click on the game picture: give the stream focus and click it at the same spot, so the
                 // stream's own "click to continue" and menus work from inside FrameForge.
-                RECT reg = engine.Region(), cl = engine.ClientInTexture();
                 double sw = slot.right - slot.left, sh = slot.bottom - slot.top;
-                double rw = reg.right - reg.left, rh = reg.bottom - reg.top;
-                if (engine.Live() && sw > 0 && sh > 0 && rw > 0 && rh > 0) {
-                    double scale = std::min(sw / rw, sh / rh), dw = rw * scale, dh = rh * scale;
-                    double ox = (sw - dw) / 2, oy = (sh - dh) / 2;
-                    double px = JsonNum(m, L"u") * sw, py = JsonNum(m, L"v") * sh;
-                    if (px >= ox && px < ox + dw && py >= oy && py < oy + dh) {
-                        int cx = int(reg.left + (px - ox) / scale) - cl.left;
-                        int cy = int(reg.top + (py - oy) / scale) - cl.top;
-                        HWND src = engine.Source();
-                        SetForegroundWindow(src);
-                        LPARAM lp = MAKELPARAM(cx, cy);
-                        PostMessageW(src, WM_MOUSEMOVE, 0, lp);
-                        PostMessageW(src, WM_LBUTTONDOWN, MK_LBUTTON, lp);
-                        PostMessageW(src, WM_LBUTTONUP, 0, lp);
-                        engine.Log(L"Click passed to the stream at " + std::to_wstring(cx) + L"," + std::to_wstring(cy));
-                    }
+                POINT c;
+                if (toStream(JsonNum(m, L"u") * sw, JsonNum(m, L"v") * sh, sw, sh, c)) {
+                    toStreamInput(WM_LBUTTONDOWN, c, 0);
+                    toStreamInput(WM_LBUTTONUP, c, 0);
+                    engine.Log(L"Click passed to the stream at " + std::to_wstring(c.x) + L"," + std::to_wstring(c.y));
                 }
             } else if (type == L"slot") {
                 dpr = float(JsonNum(m, L"dpr"));
@@ -500,7 +529,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             // Clicking FrameForge's window can take focus from the stream (Cam: "you click once and it stops,
             // Alt+Tab and it's okay"). While streaming (not on Settings, where typing needs focus), do that Alt+Tab
             // automatically: once the click is released, focus goes back to the stream.
-            if (window.GameMode() && engine.Live() && !overlay && !IsIconic(engine.Source())) {
+            if ((window.GameMode() || overlay) && engine.Live() && !IsIconic(engine.Source())) {
                 HWND fg = GetForegroundWindow();
                 DWORD fgPid = 0;
                 if (fg) GetWindowThreadProcessId(fg, &fgPid);
@@ -512,6 +541,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                     engine.Log(L"Focus given back to the stream");
             }
             if (fsControls) {
+                // Clicks and scrolls on the fullscreen picture go to the stream at the matching spot.
+                const RECT mon = fsControls->Monitor();
+                for (const FullscreenControls::Input& in : fsControls->TakeInput()) {
+                    POINT c;
+                    if (toStream(in.screen.x - mon.left, in.screen.y - mon.top, mon.right - mon.left, mon.bottom - mon.top, c))
+                        toStreamInput(in.msg, c, in.wheel);
+                    else if (GetForegroundWindow() != engine.Source())
+                        SetForegroundWindow(engine.Source());  // a click on the black bars still brings the game back
+                }
                 fsControls->Update();
                 if (fsControls->CloseRequested()) leaveFullscreen(L"X button");
             }

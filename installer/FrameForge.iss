@@ -1,8 +1,8 @@
-; FrameForge installer (Inno Setup 6). Build: installer\build-installer.ps1 -> installer\Output\FrameForge-Setup.exe
+﻿; FrameForge installer (Inno Setup 6). Build: installer\build-installer.ps1 -> installer\Output\FrameForge-Setup.exe
 ; Installs for the current user only (no admin prompt) into %LOCALAPPDATA%\Programs\FrameForge, adds Start menu and
 ; desktop shortcuts, and registers an uninstaller in Settings > Apps > Installed apps (Add or remove programs).
 
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define Build "..\build\Release"
 
 [Setup]
